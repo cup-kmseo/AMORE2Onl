@@ -73,6 +73,7 @@ AMOREADC:
     ZSU: 1            # Zero suppression (1=on, 0=off)
     PTRG: 1000        # Pedestal trigger rate [uHz]  (1000 uHz = 1 mHz = 0.001 Hz)
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger   # single signal path; conditions below
     TRGCOND:                  # HT = pulse height > THR above baseline (former HeightTrigger)
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }   # per crystal (8/ADC)
@@ -91,6 +92,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -109,6 +111,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -127,6 +130,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -145,6 +149,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -163,6 +168,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -181,6 +187,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -199,6 +206,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -221,6 +229,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -239,6 +248,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -257,6 +267,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -275,6 +286,7 @@ AMOREADC:
     ZSU: 1
     PTRG: 1000
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }

@@ -72,6 +72,7 @@ AMOREADC:
     SLOPE_LB: 200     # Pile-up slope look-back [samples]
     SLOPE_DT: 300     # Pile-up slope deadtime [samples]
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger   # single signal path; conditions below
     TRGCOND:                  # HT = pulse height > THR above baseline (former HeightTrigger)
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }   # per crystal (8/ADC)
@@ -92,6 +93,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -112,6 +114,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -132,6 +135,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -152,6 +156,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -172,6 +177,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -192,6 +198,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -212,6 +219,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -236,6 +244,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -256,6 +265,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -276,6 +286,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
@@ -296,6 +307,7 @@ AMOREADC:
     SLOPE_LB: 200
     SLOPE_DT: 300
     TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
       - SignalTrigger
     TRGCOND:
       HTH: { TYPE: HT, TARGET: HEAT, BIT: 3, TRGON: [1], THR: [20] }
