@@ -1,0 +1,46 @@
+# Standalone single-ADC config — Keysight 81150A template injection test
+#
+# Usage:  amoredaq -c tools/test_fg.yml -o <out.h5> -r <run#> -t <seconds>
+#
+# Wiring (SID 1 only):
+#   ch1 = 81150A OUT1  template pulse (htmp00 of T000576) -> crystal 0 phonon slot (PID 1)
+#   ch2 = 81150A OUT2  trigger out                        -> crystal 0 photon slot (PID 2)
+#         (square wave: its rising edge marks the injection time in the record)
+#
+# Signal path: RVH (R-value vs template htmp00 = crystal id PID(ch1)/2 = 0), heat only.
+# RV parameters follow AMoRE-I Run 657 (rv_trig/CONFIG/000657.config):
+#   BWFH 1 150 2000, NH 1600 / 8 -> NWIN 200, DS 8, THR_RVH 920-970, THRY/THRX 1,
+#   RL 30000, DELAY 13000.
+# Check records with tools/check_fg.py (--group events for RVH, pedestal for random).
+
+AMORETCB:
+  CW: 100     # Coincidence window [samples]  (ns = CW × SR × 1000)
+  DT: 100     # TCB deadtime [samples]
+  PSC: 100    # Prescale factor
+
+AMOREADC:
+
+  - SID: 1
+    ENABLED: 1
+    NCH: 16
+    CID: [1]
+    PID: [1]          # auto: 1-16 (crystals 0-7); crystal 0 = ch1 (phonon) + ch2 (photon)
+    TRGON: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  # crystal 0 phonon only
+    THR: [50]         # Pile-up counting threshold [ADC counts] (CountPulses)
+    DT: 30000         # Crystal dead time [samples] = 300 ms (pulse repetition <= ~3 Hz)
+    SR: 10            # [us/sample]
+    RL: 30000         # Record length [samples] = 300 ms   (Run 657)
+    DLY: 13000        # Pre-trigger [samples] = 130 ms; also the RV filter warm-up (Run 657)
+    ZSU: 1
+    PTRG: 1000000     # Pedestal (random) rate [uHz] = 1 Hz
+    SLOPE_LB: 200
+    SLOPE_DT: 300
+    RV_TMPLT: /data/AMORE2Onl/tools/templates/T000576.root   # template histograms htmpNN
+    TRGMODE:
+      - RandomTrigger   # pedestal path (rate = PTRG)
+      - SignalTrigger   # signal path; conditions below
+    TRGCOND:
+      # RVH = R-value on heat, bit 0. THR is R x 1000. Crystal 0 only
+      # (shorter list repeats the last value).
+      RVH: { TRGON: [1, 0], THR: [940], THRY: [1], THRX: [1],
+             BWF: [1, 150, 2000], NWIN: 200, DS: 8, TMPLT_PFX: htmp }
