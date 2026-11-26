@@ -121,7 +121,11 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
     }
 
     ++b.nbuilt;
-    if (b.group == H5AMOREEvent::kSignal) ++fNBuiltEvent;
+    {
+      std::lock_guard<std::mutex> lock(fMonitorMutex);
+      if (b.group == H5AMOREEvent::kSignal) ++fNBuiltEvent;
+      else                                  ++fNPedestalEvent;
+    }
     b.nheld -= ev.data.size();
     b.open.pop_front();
     return true;
@@ -178,12 +182,14 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
       fSubRunNumber += 1;
       char newname[512];
       std::snprintf(newname, sizeof(newname), "%s.%05d", fOutputFilename.c_str(), fSubRunNumber.load());
-      if (OpenNewHDF5File(newname) < 0) {
+      const long prevSize = OpenNewHDF5File(newname);  // returns the closed file's size
+      if (prevSize < 0) {
         ERROR("can't create split hdf5 output file %s", newname);
         RUNSTATE::SetError(fRunStatus);
         fWriteStatus = PROCSTATE::ERROR;
         break;
       }
+      fTotalWrittenDataSize += static_cast<double>(prevSize);
       fDoSplitOutputFile = false;
     }
 
@@ -217,6 +223,8 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
   }
 
   if (fHDF5File) {
+    h5event->Flush();
+    fTotalWrittenDataSize += static_cast<double>(fHDF5File->GetFileSize());
     fHDF5File->Close();
   }
 

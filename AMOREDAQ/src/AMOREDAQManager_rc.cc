@@ -388,6 +388,7 @@ void AMOREDAQManager::RC_AMOREDAQ()
   } else {
     th2 = std::thread(&AMOREDAQManager::TF_StreamData, this);
     for (auto & t : fSafeTime) t.store(0);
+    fNPedestalEvent = 0;
     th3 = std::thread(&AMOREDAQManager::TF_WriteEvent_AMORE, this);
     for (int i = 0; i < nadc; ++i) {
       th_swt[i] = std::thread(&AMOREDAQManager::TF_SWTrigger, this, i);
@@ -423,7 +424,8 @@ void AMOREDAQManager::RC_AMOREDAQ()
     // standalone: time-based loop, print instantaneous trigger rate every 10 s
     const int kStatusInterval = 10;
     int elapsed = 0;
-    unsigned int ntrg_prev = 0;
+    unsigned int  ntrg_prev = 0, nevt_prev = 0;
+    unsigned long nped_prev = 0;
     auto tprev = std::chrono::steady_clock::now();
 
     while (elapsed < fSetDAQTime) {
@@ -432,21 +434,31 @@ void AMOREDAQManager::RC_AMOREDAQ()
       std::this_thread::sleep_for(std::chrono::seconds(sleepSec));
       elapsed += sleepSec;
 
-      unsigned int ntrg;
+      unsigned int  ntrg, nevt;
+      unsigned long nped;
       {
         std::lock_guard<std::mutex> lock(fMonitorMutex);
         ntrg = fTriggerNumber;
+        nevt = fNBuiltEvent;
+        nped = fNPedestalEvent;
       }
       auto tnow = std::chrono::steady_clock::now();
       double dt  = std::chrono::duration<double>(tnow - tprev).count();
-      double rate = dt > 0.0 ? (ntrg - ntrg_prev) / dt : 0.0;
+      auto rate = [dt](double n) { return dt > 0.0 ? n / dt : 0.0; };
+      // Event counts come from the event builder, which runs a few seconds behind.
+      const double rtrg = rate(ntrg - ntrg_prev);
+      const double revt = rate(nevt - nevt_prev);
+      const double rped = rate(static_cast<double>(nped - nped_prev));
       ntrg_prev = ntrg;
+      nevt_prev = nevt;
+      nped_prev = nped;
       tprev = tnow;
 
       char tbuf[32];
       std::time_t now = std::time(nullptr);
       std::strftime(tbuf, sizeof(tbuf), "%H:%M:%S", std::localtime(&now));
-      std::cout << Form("[%s] elapsed: %3d s  trigger rate: %.2f Hz", tbuf, elapsed, rate)
+      std::cout << Form("[%s] elapsed: %3d s  signal: %.2f Hz (crystal trg %.2f Hz)  pedestal: %.2f Hz",
+                        tbuf, elapsed, revt, rtrg, rped)
                 << std::endl;
     }
   }
@@ -501,6 +513,8 @@ void AMOREDAQManager::PrintDAQSummary()
   double outputDataSize = fTotalWrittenDataSize / kDGIGABYTES;
 
   double trate = liveTime > 0.0 ? fTriggerNumber / liveTime : 0.0;
+  double erate = liveTime > 0.0 ? fNBuiltEvent / liveTime : 0.0;
+  double prate = liveTime > 0.0 ? fNPedestalEvent / liveTime : 0.0;
   double drate = liveTime > 0.0 ? recvDataSize   * 1024.0   / liveTime : 0.0;
   double orate = liveTime > 0.0 ? outputDataSize * 1024.0   / liveTime : 0.0;
 
@@ -517,9 +531,9 @@ void AMOREDAQManager::PrintDAQSummary()
     std::cout << Form("%32s", "Trigger rate : ")            << "N/A (continuous mode)" << std::endl;
     std::cout << Form("%32s", "Total number of event : ")   << "N/A (continuous mode)" << std::endl;
   } else {
-    std::cout << Form("%32s", "Total number of trigger : ") << Form("%d", fTriggerNumber) << std::endl;
-    std::cout << Form("%32s", "Trigger rate : ")            << Form("%.2f", trate) << " [Hz]" << std::endl;
-    std::cout << Form("%32s", "Total number of event : ")   << Form("%d", fNBuiltEvent) << std::endl;
+    std::cout << Form("%32s", "Crystal triggers (signal) : ") << Form("%u (%.2f Hz)", fTriggerNumber, trate) << std::endl;
+    std::cout << Form("%32s", "Signal events : ")             << Form("%u (%.2f Hz)", fNBuiltEvent, erate) << std::endl;
+    std::cout << Form("%32s", "Pedestal events : ")           << Form("%lu (%.2f Hz)", fNPedestalEvent, prate) << std::endl;
   }
   std::cout << std::endl;
   std::cout << Form("%32s", "Received data size : ")

@@ -82,6 +82,9 @@ private:
   std::atomic<unsigned long> fSafeTime[AMORE::kNADCAMOREADC]; //!
   unsigned long MinSafeTime() const;
 
+  // Built pedestal events (signal events: CupDAQManager::fNBuiltEvent). Guarded by fMonitorMutex.
+  unsigned long fNPedestalEvent{0};
+
   unsigned long fTimeDelta;
 
   bool fContinuousMode{false};
