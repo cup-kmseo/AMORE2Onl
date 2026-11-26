@@ -62,6 +62,7 @@ int RandomTrigger::DoTriggerXtal(std::vector<XtalTrigger> & out)
     const int pop = fFIFO->PopCurrent(binADC, binTime);
     if (pop == 1) return 0;  // wait for more data
     if (pop < 0)  return -1;
+    fLastTime = binTime;
 
     const unsigned long bin = binTime / fBinNs;
     if (bin == fLastBin || !FiresAt(binTime)) continue;

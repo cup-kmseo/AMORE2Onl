@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cstdlib>
+#include <deque>
+#include <limits>
 #include <filesystem>
 #include <string>
 
@@ -10,6 +12,13 @@
 #include "AMOREHDF5/H5AMOREEvent.hh"
 #include "AMORESystem/AMORETCBConf.hh"
 #include "AMOREDAQ/AMOREDAQManager.hh"
+
+unsigned long AMOREDAQManager::MinSafeTime() const
+{
+  unsigned long t = std::numeric_limits<unsigned long>::max();
+  for (int i = 0; i < GetNADC(); ++i) t = std::min(t, fSafeTime[i].load(std::memory_order_acquire));
+  return t;
+}
 
 bool AMOREDAQManager::HasRunningTrigger() const
 {
@@ -65,33 +74,44 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
     return;
   }
 
-  // One event builder per output group: signal -> /events, pedestal -> /pedestal.
+  // Event building, one builder per output group: signal -> /events, pedestal -> /pedestal.
+  //
+  // Each ADC has its own trigger thread, so crystals of one physical event reach the
+  // writer out of order and interleaved with later events. Several events are kept
+  // open, sorted by time; an event is closed only when every ADC's trigger thread is
+  // past it (MinSafeTime() > start + CW), i.e. no crystal can join it any more.
+  struct OpenEvent {
+    unsigned long          start{0};
+    std::vector<Crystal_t> data;
+  };
   struct Builder {
-    int                         group;
+    int                          group;
     ConcurrentDeque<Crystal_t> * queue;
-    std::vector<Crystal_t>       data;
-    unsigned long                start{0};
-    bool                         has{false};
+    std::deque<OpenEvent>        open;  // sorted by start
+    std::size_t                  nheld{0};
     std::uint64_t                nbuilt{0};
   };
   Builder builders[2] = {{H5AMOREEvent::kSignal, &fTriggeredCrystals, {}},
                          {H5AMOREEvent::kPedestal, &fPedestalCrystals, {}}};
-  for (auto & b : builders) b.data.reserve(8);
+
+  // Safety valve if an ADC thread stalls: Crystal_t is ~2 MB, so bound what is held.
+  constexpr std::size_t kMaxHeldCrystals = 512;
+  bool warnedForced = false;
 
   double perror = 0.0;
   double integral = 0.0;
 
   fWriteStatus = RUNNING;
 
-  auto flushEvent = [&](Builder & b) -> bool {
-    if (!b.has) return true;
+  auto writeFront = [&](Builder & b) -> bool {
+    OpenEvent & ev = b.open.front();
     EventInfo_t info{};
     info.tnum  = static_cast<unsigned int>(b.nbuilt);
-    info.ttime = b.start;
+    info.ttime = ev.start;
     info.ttype = (b.group == H5AMOREEvent::kPedestal) ? 1 : 0;  // CUPDAQ: 1 = pedestal
-    info.nhit  = static_cast<decltype(info.nhit)>(b.data.size());
+    info.nhit  = static_cast<decltype(info.nhit)>(ev.data.size());
 
-    herr_t status = h5event->AppendEvent(info, b.data, b.group);
+    herr_t status = h5event->AppendEvent(info, ev.data, b.group);
     if (status < 0) {
       ERROR("H5AMOREEvent::AppendEvent failed (%s tnum=%u, nhit=%u)",
             H5AMOREEvent::GroupPath(b.group), info.tnum, info.nhit);
@@ -102,36 +122,50 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
 
     ++b.nbuilt;
     if (b.group == H5AMOREEvent::kSignal) ++fNBuiltEvent;
-    b.data.clear();
-    b.has = false;
+    b.nheld -= ev.data.size();
+    b.open.pop_front();
     return true;
   };
 
-  // Add one crystal to its builder; returns false on write error.
-  auto addCrystal = [&](Builder & b, Crystal_t && crystal) -> bool {
-    if (b.has) {
-      // Crystals from different ADC threads need not arrive in time order:
-      // compare the absolute time difference with the coincidence window.
-      const unsigned long dt = crystal.ttime > b.start ? crystal.ttime - b.start
-                                                       : b.start - crystal.ttime;
-      if (dt <= cw) {
-        // Same crystal and time from another (legacy) path: merge trigger bits
-        for (auto & existing : b.data) {
-          if (existing.id == crystal.id && existing.ttime == crystal.ttime) {
-            existing.trgbit |= crystal.trgbit;
-            return true;
-          }
-        }
-        b.start = std::min(b.start, static_cast<unsigned long>(crystal.ttime));
-        b.data.push_back(std::move(crystal));
-        return true;
+  // Close, in time order, every event no crystal can join any more.
+  auto closeReady = [&](Builder & b, unsigned long safe) -> bool {
+    while (!b.open.empty()) {
+      const bool ready  = b.open.front().start + cw < safe;
+      const bool forced = !ready && b.nheld > kMaxHeldCrystals;
+      if (!ready && !forced) break;
+      if (forced && !warnedForced) {
+        WARNING("event builder holds %zu crystals: an ADC trigger thread is lagging, "
+                "closing events early (they may be incomplete)", b.nheld);
+        warnedForced = true;
       }
-      if (!flushEvent(b)) return false;
+      if (!writeFront(b)) return false;
     }
-    b.start = crystal.ttime;
-    b.has = true;
-    b.data.push_back(std::move(crystal));
     return true;
+  };
+
+  auto addCrystal = [&](Builder & b, Crystal_t && crystal) {
+    const unsigned long t = crystal.ttime;
+    for (auto & ev : b.open) {
+      const unsigned long dt = t > ev.start ? t - ev.start : ev.start - t;
+      if (dt > cw) continue;
+      // Same crystal and time from another path: merge trigger bits
+      for (auto & existing : ev.data) {
+        if (existing.id == crystal.id && existing.ttime == crystal.ttime) {
+          existing.trgbit |= crystal.trgbit;
+          return;
+        }
+      }
+      ev.start = std::min(ev.start, t);  // stays ordered: open events are > CW apart
+      ev.data.push_back(std::move(crystal));
+      ++b.nheld;
+      return;
+    }
+    auto pos = std::find_if(b.open.begin(), b.open.end(),
+                            [t](const OpenEvent & ev) { return ev.start > t; });
+    auto it = b.open.insert(pos, OpenEvent{t, {}});
+    it->data.reserve(8);
+    it->data.push_back(std::move(crystal));
+    ++b.nheld;
   };
 
   bool failed = false;
@@ -139,9 +173,7 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
     if (fDoExit || RUNSTATE::CheckError(fRunStatus)) break;
 
     if (fDoSplitOutputFile) {
-      for (auto & b : builders)
-        if (!flushEvent(b)) failed = true;
-      if (failed) break;
+      // Open events carry over to the new file.
       h5event->Flush();
       fSubRunNumber += 1;
       char newname[512];
@@ -155,19 +187,24 @@ void AMOREDAQManager::TF_WriteEvent_AMORE()
       fDoSplitOutputFile = false;
     }
 
+    // Read the safe time BEFORE draining: every crystal older than it is already queued.
+    const unsigned long safe = MinSafeTime();
+
     bool gotAny = false;
     for (auto & b : builders) {
-      auto popped = b.queue->pop_front();
-      if (!popped) continue;
-      gotAny = true;
-      if (!addCrystal(b, std::move(popped.value()))) { failed = true; break; }
+      while (auto popped = b.queue->pop_front()) {
+        gotAny = true;
+        addCrystal(b, std::move(popped.value()));
+      }
+      if (!closeReady(b, safe)) { failed = true; break; }
     }
     if (failed) break;
 
     if (!gotAny) {
       // Queues empty — check if all triggers are done
       if (!HasRunningTrigger() && fTriggeredCrystals.size() == 0 && fPedestalCrystals.size() == 0) {
-        for (auto & b : builders) flushEvent(b);  // last in-progress events
+        for (auto & b : builders)  // last open events
+          if (!closeReady(b, std::numeric_limits<unsigned long>::max())) failed = true;
         break;
       }
       h5event->Flush();

@@ -54,6 +54,7 @@ int SignalTrigger::DoTriggerXtal(std::vector<XtalTrigger> & out)
     const int pop = fFIFO->PopCurrent(binADC, binTime);
     if (pop == 1) return static_cast<int>(out.size() - nout0);  // wait for more data
     if (pop < 0)  return -1;
+    fLastTime = binTime;
 
     // 1. Evaluate every condition on every enabled crystal (state always updated).
     std::uint32_t fired[AMORE::kNXTALPERADC]{};
@@ -108,6 +109,15 @@ int SignalTrigger::DoTriggerXtal(std::vector<XtalTrigger> & out)
 
     if (out.size() > nout0) return static_cast<int>(out.size() - nout0);
   }
+}
+
+unsigned long SignalTrigger::SafeTime() const
+{
+  // A crystal still inside its dead time will be emitted later with its opening time.
+  unsigned long t = fLastTime;
+  for (const auto & st : fXtal)
+    if (st.open) t = std::min(t, st.rec.ttime);
+  return t;
 }
 
 void SignalTrigger::FlushPending(std::vector<XtalTrigger> & out)

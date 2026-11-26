@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <thread>
 
@@ -169,6 +171,7 @@ void AMOREDAQManager::TF_SWTrigger(int n)
   const auto & triggers = fTriggerManager.GetTriggers(n);
   if (triggers.empty()) {
     ERROR("No trigger assigned for ADC index %d", n);
+    fSafeTime[n].store(std::numeric_limits<unsigned long>::max(), std::memory_order_release);
     fTrigStatus[n] = PROCSTATE::ERROR;
     return;
   }
@@ -228,6 +231,11 @@ void AMOREDAQManager::TF_SWTrigger(int n)
       }
     }
 
+    // Publish only after this pass's records are queued (event builder reads it first).
+    unsigned long safe = std::numeric_limits<unsigned long>::max();
+    for (int t = 0; t < ntrg; ++t) safe = std::min(safe, triggers[t]->SafeTime());
+    fSafeTime[n].store(safe, std::memory_order_release);
+
     if (!anyData) {
       if (allEmpty) break;
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -239,6 +247,7 @@ void AMOREDAQManager::TF_SWTrigger(int n)
     triggers[t]->FlushPending(recs);
     queueRecords(t);
   }
+  fSafeTime[n].store(std::numeric_limits<unsigned long>::max(), std::memory_order_release);
 
   INFO("software trigger for AMOREADC[sid=%d] ended.", conf->SID());
   fTrigStatus[n] = ENDED;

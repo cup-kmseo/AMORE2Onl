@@ -39,6 +39,9 @@ public:
   // Emit crystals still inside their dead time (end of run).
   void FlushPending(std::vector<XtalTrigger> & out) override;
 
+  // Earliest of the last popped sample and every crystal still inside its dead time.
+  unsigned long SafeTime() const override;
+
 protected:
   bool PrepareAlgo() override;
 

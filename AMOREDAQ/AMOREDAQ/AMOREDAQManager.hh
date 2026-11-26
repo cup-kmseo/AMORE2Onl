@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <string>
 #include <vector>
@@ -75,6 +76,11 @@ private:
 
   PROCSTATE fStreamStatus;
   PROCSTATE fTrigStatus[AMORE::kNADCAMOREADC];
+
+  // Per ADC: every crystal its trigger thread queues from now on has ttime >= this.
+  // ULONG_MAX once the thread has ended. Read by the event builder.
+  std::atomic<unsigned long> fSafeTime[AMORE::kNADCAMOREADC]; //!
+  unsigned long MinSafeTime() const;
 
   unsigned long fTimeDelta;
 

@@ -387,6 +387,7 @@ void AMOREDAQManager::RC_AMOREDAQ()
     th3 = std::thread(&AMOREDAQManager::TF_WriteStream_AMORE, this);
   } else {
     th2 = std::thread(&AMOREDAQManager::TF_StreamData, this);
+    for (auto & t : fSafeTime) t.store(0);
     th3 = std::thread(&AMOREDAQManager::TF_WriteEvent_AMORE, this);
     for (int i = 0; i < nadc; ++i) {
       th_swt[i] = std::thread(&AMOREDAQManager::TF_SWTrigger, this, i);

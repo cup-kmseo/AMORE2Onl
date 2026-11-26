@@ -58,6 +58,10 @@ public:
   // True for the pedestal (random) path: its records go to the pedestal group.
   virtual bool IsPedestal() const { return false; }
 
+  // Every record this path emits from now on has ttime >= SafeTime().
+  // The event builder closes an event only once all ADCs are past it.
+  virtual unsigned long SafeTime() const { return fLastTime; }
+
 protected:
   // Override in subclasses to perform algorithm-specific initialisation.
   // Called by Prepare() after InitFIFO() and InitChannels().
@@ -81,6 +85,7 @@ protected:
   int fNHeadBin{};
   int fNTailBin{};
   std::unique_ptr<ChunkDataFIFO> fFIFO;
+  unsigned long fLastTime{0};  // time tag of the last sample popped from the FIFO
 
   int fDebug{};
 
